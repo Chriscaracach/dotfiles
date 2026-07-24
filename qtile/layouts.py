@@ -27,6 +27,7 @@ def init_layouts(color_dark, color_light):
             Match(title="branchdialog"),  # gitk
             Match(title="pinentry"),  # GPG key password entry
             Match(wm_class="zoom"),  # float all Zoom windows (annotation toolbar, popups, meeting)
+            Match(wm_class="cheatsheet"),  # keybinding cheatsheet overlay (scripts/cheatsheet.py)
         ],
     )
     return layouts, floating_layout

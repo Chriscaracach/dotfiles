@@ -1,0 +1,387 @@
+#!/usr/bin/env python3
+"""Toggleable, theme-synced keybinding cheatsheets.
+
+Usage: cheatsheet.py {qtile|tmux} [render]
+
+Bindings are read live (qtile: keys.py, tmux: the running server), the
+image is rendered with the active theme's colors, and shown with feh.
+Press the bound key once to show, again to hide. The optional "render"
+argument only writes the PNG and prints its path (for debugging).
+"""
+
+import os
+import re
+import signal
+import subprocess
+import sys
+import types
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+
+QTILE_DIR = Path("~/.config/qtile").expanduser()
+THEME_LINK = Path("~/.config/themes/current").expanduser()
+RUNTIME_DIR = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp"))
+CACHE_DIR = Path(os.environ.get("XDG_CACHE_HOME", "~/.cache")).expanduser() / "cheatsheets"
+
+FONT = "/usr/share/fonts/TTF/HackNerdFontMono-Regular.ttf"
+FONT_BOLD = "/usr/share/fonts/TTF/HackNerdFontMono-Bold.ttf"
+
+SHEETS = ("qtile", "tmux")
+
+MOD_NAMES = {"mod4": "Super", "mod1": "Alt", "shift": "Shift", "control": "Ctrl"}
+KEY_NAMES = {
+    "Return": "Enter", "space": "Space", "Tab": "Tab", "Escape": "Esc",
+    "PPage": "PageUp", "NPage": "PageDown", "DC": "Delete", "IC": "Insert",
+    "BTab": "Shift + Tab", "BSpace": "Backspace",
+}
+
+
+# --------------------------------------------------------------------------
+# Theme
+# --------------------------------------------------------------------------
+
+def theme_colors():
+    # Same Nord fallback + exec-the-theme approach as qtile's colors.py
+    colors = {
+        "color_dark": "#2e3440", "color_light": "#88c0d0",
+        "color_accent": "#81a1c1", "color_fg": "#eceff4",
+        "color_bg": "#2e3440", "color_middark": "#3b4252",
+        "color_red": "#bf616a", "color_green": "#a3be8c",
+        "color_yellow": "#ebcb8b", "color_blue": "#81a1c1",
+        "color_magenta": "#b48ead", "color_cyan": "#88c0d0",
+    }
+    theme_file = THEME_LINK / "qtile.py"
+    if theme_file.exists():
+        ns = {}
+        exec(theme_file.read_text(), ns)
+        colors.update({k: v for k, v in ns.items() if k.startswith("color_")})
+    return colors
+
+
+def theme_name():
+    try:
+        return THEME_LINK.resolve().name
+    except OSError:
+        return "default"
+
+
+# --------------------------------------------------------------------------
+# Qtile bindings
+# --------------------------------------------------------------------------
+
+def pretty_combo(modifiers, key):
+    parts = [MOD_NAMES.get(m, m.capitalize()) for m in modifiers]
+    key = KEY_NAMES.get(key, key)
+    parts.append(key.upper() if len(key) == 1 and key.isalpha() else key)
+    return " + ".join(parts)
+
+
+def qtile_category(key):
+    commands = getattr(key, "commands", None) or []
+    names = {getattr(c, "name", "") for c in commands}
+    selectors = {s[0] for c in commands for s in (getattr(c, "selectors", None) or [])}
+    if "group" in selectors or "togroup" in names:
+        return "Groups"
+    if "spawn" in names:
+        return "Launch & Menus"
+    if "layout" in selectors or "window" in selectors or "next_layout" in names:
+        return "Windows & Layout"
+    return "General"
+
+
+def collapse_digit_runs(entries):
+    """Fold (Super + 1, ..., Super + 9) rows into a single Super + 1…9 row."""
+    by_pattern = {}
+    collapsed = []
+    for combo, desc in entries:
+        m = re.match(r"^(.*?)(\d)$", combo)
+        if m:
+            prefix, digit = m.groups()
+            pattern = (prefix, re.sub(r"\d", "N", desc))
+            if pattern in by_pattern:
+                row, first = by_pattern[pattern]
+                row[0] = f"{prefix}{first}…{digit}"
+                row[1] = pattern[1]
+                continue
+            row = [combo, desc]
+            by_pattern[pattern] = (row, digit)
+            collapsed.append(row)
+        else:
+            collapsed.append([combo, desc])
+    return [tuple(row) for row in collapsed]
+
+
+def qtile_sections():
+    sys.path.insert(0, str(QTILE_DIR))
+    from keys import init_keys
+
+    groups = [types.SimpleNamespace(name=str(i)) for i in range(1, 10)]
+    keys = init_keys("mod4", "terminal", groups)
+
+    order = ["Launch & Menus", "Windows & Layout", "Groups", "General"]
+    sections = {name: [] for name in order}
+    for key in keys:
+        desc = key.desc or " ".join(
+            getattr(c, "name", "?") for c in (getattr(key, "commands", None) or [])
+        )
+        sections[qtile_category(key)].append((pretty_combo(key.modifiers, key.key), desc))
+
+    return "Qtile", "Mod key: Super", [
+        (n, collapse_digit_runs(sections[n])) for n in order if sections[n]
+    ]
+
+
+# --------------------------------------------------------------------------
+# Tmux bindings
+# --------------------------------------------------------------------------
+
+TMUX_COMMAND_DESCS = [
+    (r"^split-window -h$", "Split pane — side by side"),
+    (r"^split-window -v$", "Split pane — stacked"),
+    (r"^resize-pane -L", "Resize pane left"),
+    (r"^resize-pane -D", "Resize pane down"),
+    (r"^resize-pane -U", "Resize pane up"),
+    (r"^resize-pane -R", "Resize pane right"),
+    (r"^resize-pane -Z$", "Zoom / unzoom pane"),
+    (r"^source-file", "Reload tmux config"),
+    (r"^send-prefix$", "Send the prefix key to the app"),
+    (r"^run-shell .*/tpm/bindings/install_plugins$", "Install tpm plugins"),
+    (r"^run-shell .*/tpm/bindings/update_plugins$", "Update tpm plugins"),
+    (r"^run-shell .*/tpm/bindings/clean_plugins$", "Uninstall unused tpm plugins"),
+]
+
+
+def tmux_key_name(key):
+    if len(key) >= 3 and key[0] == key[-1] and key[0] in "'\"":
+        key = key[1:-1]
+    key = re.sub(r"^M-", "Alt + ", key)
+    key = re.sub(r"^C-", "Ctrl + ", key)
+    key = re.sub(r"^S-", "Shift + ", key)
+    return KEY_NAMES.get(key, key)
+
+
+def tmux(*args):
+    result = subprocess.run(["tmux", *args], capture_output=True, text=True)
+    if result.returncode != 0:  # no server yet: start one so the config is loaded
+        subprocess.run(["tmux", "start-server"], capture_output=True)
+        result = subprocess.run(["tmux", *args], capture_output=True, text=True)
+    return result.stdout
+
+
+def tmux_sections():
+    notes = {}
+    for line in tmux("list-keys", "-N", "-T", "prefix").splitlines():
+        m = re.match(r"^\S+\s+(\S+)\s+(.+)$", line)
+        if m:
+            notes[m.group(1)] = m.group(2).strip()
+
+    custom, defaults = [], []
+    for line in tmux("list-keys", "-T", "prefix").splitlines():
+        m = re.match(r"^bind-key\s+(?:-r\s+)?-T\s+prefix\s+(\S+)\s+(.+)$", line)
+        if not m:
+            continue
+        key, command = m.groups()
+        if len(key) > 1 and key.startswith("\\"):  # list-keys escapes #, $, ; ...
+            key = key[1:]
+        if key in notes:
+            defaults.append((tmux_key_name(key), notes[key]))
+        else:
+            desc = next(
+                (d for pat, d in TMUX_COMMAND_DESCS if re.match(pat, command)),
+                command if len(command) <= 40 else command[:37] + "…",
+            )
+            custom.append((tmux_key_name(key), desc))
+
+    prefix = tmux("show-options", "-gv", "prefix").strip()
+    subtitle = f"Prefix: {tmux_key_name(prefix)}  —  press it, then the key"
+    sections = [(name, collapse_digit_runs(entries)) for name, entries in
+                [("Custom", custom), ("Defaults", defaults)] if entries]
+    return "Tmux", subtitle, sections
+
+
+# --------------------------------------------------------------------------
+# Rendering
+# --------------------------------------------------------------------------
+
+PAD = 40
+ROW_H = 32
+HEADER_GAP = 18
+COL_GAP = 56
+KEY_DESC_GAP = 26
+MAX_DESC = 48
+TARGET_COL_H = 780
+
+
+def render(title, subtitle, sections, colors):
+    font = ImageFont.truetype(FONT, 17)
+    font_bold = ImageFont.truetype(FONT_BOLD, 17)
+    font_header = ImageFont.truetype(FONT_BOLD, 20)
+    font_title = ImageFont.truetype(FONT_BOLD, 30)
+    font_small = ImageFont.truetype(FONT, 14)
+
+    # Flatten sections into rows, then flow rows into balanced columns
+    rows = []
+    for name, entries in sections:
+        rows.append(("header", name))
+        for combo, desc in entries:
+            if len(desc) > MAX_DESC:
+                desc = desc[: MAX_DESC - 1] + "…"
+            rows.append(("entry", combo, desc))
+
+    total_h = sum(ROW_H + (HEADER_GAP if r[0] == "header" else 0) for r in rows)
+    ncols = max(1, min(4, -(-total_h // TARGET_COL_H)))
+    col_target = total_h / ncols
+
+    columns, current, current_h = [], [], 0
+    for row in rows:
+        row_h = ROW_H + (HEADER_GAP if row[0] == "header" else 0)
+        if current and current_h + row_h / 2 > col_target and len(columns) < ncols - 1:
+            columns.append(current)
+            current, current_h = [], 0
+        current.append(row)
+        current_h += row_h
+    columns.append(current)
+    # A header as the last row of a column belongs at the top of the next one
+    for i in range(len(columns) - 1):
+        if columns[i] and columns[i][-1][0] == "header":
+            columns[i + 1].insert(0, columns[i].pop())
+
+    measurer = ImageDraw.Draw(Image.new("RGB", (1, 1)))
+
+    def width(text, f):
+        return measurer.textlength(text, font=f)
+
+    col_dims = []
+    for col in columns:
+        key_w = max([width(r[1], font_bold) for r in col if r[0] == "entry"], default=0)
+        desc_w = max(
+            [width(r[2], font) for r in col if r[0] == "entry"]
+            + [width(r[1], font_header) for r in col if r[0] == "header"],
+            default=0,
+        )
+        height = sum(ROW_H + (HEADER_GAP if r[0] == "header" else 0) for r in col)
+        col_dims.append((key_w, desc_w, height))
+
+    title_block = 84
+    img_w = int(PAD * 2 + sum(k + KEY_DESC_GAP + d for k, d, _ in col_dims)
+                + COL_GAP * (len(columns) - 1))
+    img_h = int(PAD * 2 + title_block + max(h for _, _, h in col_dims))
+
+    img = Image.new("RGB", (img_w, img_h), colors["color_bg"])
+    draw = ImageDraw.Draw(img)
+    draw.rectangle([0, 0, img_w - 1, img_h - 1], outline=colors["color_middark"], width=2)
+
+    draw.text((PAD, PAD - 6), title, font=font_title, fill=colors["color_fg"])
+    draw.rectangle([PAD, PAD + 36, PAD + 64, PAD + 40], fill=colors["color_accent"])
+    draw.text(
+        (img_w - PAD - width(subtitle, font_small), PAD + 6),
+        subtitle, font=font_small, fill=colors["color_accent"],
+    )
+    footer = f"theme: {theme_name()}"
+    draw.text(
+        (img_w - PAD - width(footer, font_small), img_h - PAD + 10),
+        footer, font=font_small, fill=colors["color_middark"],
+    )
+
+    x = PAD
+    for col, (key_w, desc_w, _) in zip(columns, col_dims):
+        y = PAD + title_block
+        for row in col:
+            if row[0] == "header":
+                y += HEADER_GAP
+                draw.text((x, y), row[1], font=font_header, fill=colors["color_yellow"])
+                draw.line(
+                    [x, y + ROW_H - 6, x + key_w + KEY_DESC_GAP + desc_w, y + ROW_H - 6],
+                    fill=colors["color_middark"], width=1,
+                )
+            else:
+                draw.text((x, y + 2), row[1], font=font_bold, fill=colors["color_cyan"])
+                draw.text((x + key_w + KEY_DESC_GAP, y + 2), row[2], font=font,
+                          fill=colors["color_fg"])
+            y += ROW_H
+        x += key_w + KEY_DESC_GAP + desc_w + COL_GAP
+
+    return img
+
+
+# --------------------------------------------------------------------------
+# Show / hide
+# --------------------------------------------------------------------------
+
+def screen_geometry():
+    out = subprocess.run(["xrandr", "--current"], capture_output=True, text=True).stdout
+    m = re.search(r" connected primary (\d+)x(\d+)\+(\d+)\+(\d+)", out) or re.search(
+        r" connected.*? (\d+)x(\d+)\+(\d+)\+(\d+)", out
+    )
+    return tuple(map(int, m.groups())) if m else (1920, 1080, 0, 0)
+
+
+def pid_file(name):
+    return RUNTIME_DIR / f"cheatsheet-{name}.pid"
+
+
+def visible_pid(name):
+    f = pid_file(name)
+    if f.exists():
+        pid = int(f.read_text())
+        if Path(f"/proc/{pid}").exists():
+            return pid
+        f.unlink()
+    return None
+
+
+def hide(name):
+    pid = visible_pid(name)
+    if pid:
+        os.kill(pid, signal.SIGTERM)
+        pid_file(name).unlink(missing_ok=True)
+    return pid is not None
+
+
+def build(name):
+    title, subtitle, sections = qtile_sections() if name == "qtile" else tmux_sections()
+    img = render(title, subtitle, sections, theme_colors())
+
+    sw, sh, sx, sy = screen_geometry()
+    if img.height > sh * 0.92:  # keep the sheet on screen
+        scale = sh * 0.92 / img.height
+        img = img.resize((int(img.width * scale), int(img.height * scale)),
+                         Image.LANCZOS)
+
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    png = CACHE_DIR / f"{name}.png"
+    img.save(png)
+    return png, (sw, sh, sx, sy)
+
+
+def show(name):
+    png, (sw, sh, sx, sy) = build(name)
+    with Image.open(png) as img:
+        x = sx + (sw - img.width) // 2
+        y = sy + (sh - img.height) // 2
+    proc = subprocess.Popen(
+        ["feh", "--borderless", "--class", "cheatsheet",
+         "--geometry", f"+{x}+{y}", str(png)]
+    )
+    pid_file(name).write_text(str(proc.pid))
+
+
+def main():
+    if len(sys.argv) < 2 or sys.argv[1] not in SHEETS:
+        sys.exit(f"usage: {sys.argv[0]} {{{'|'.join(SHEETS)}}} [render]")
+    name = sys.argv[1]
+
+    if len(sys.argv) > 2 and sys.argv[2] == "render":
+        png, _ = build(name)
+        print(png)
+        return
+
+    if not hide(name):
+        for other in SHEETS:  # never show two sheets at once
+            hide(other)
+        show(name)
+
+
+if __name__ == "__main__":
+    main()

@@ -90,16 +90,33 @@ def init_keys(mod, terminal, groups):
         # General
         Key([mod, "control"], "r", lazy.reload_config(), desc="Reload the config"),
         Key([mod, "control"], "q", lazy.shutdown(), desc="Shutdown Qtile"),
+        # Cheatsheets (toggle: press to show, press again to hide)
+        Key(
+            [mod],
+            "F1",
+            lazy.spawn(
+                f"python {os.path.expanduser('~/.config/qtile/scripts/cheatsheet.py')} qtile"
+            ),
+            desc="Toggle qtile cheatsheet",
+        ),
+        Key(
+            [mod],
+            "F2",
+            lazy.spawn(
+                f"python {os.path.expanduser('~/.config/qtile/scripts/cheatsheet.py')} tmux"
+            ),
+            desc="Toggle tmux cheatsheet",
+        ),
     ]
 
     # Group shortcuts
-    keys.append(Key([mod], "c", lazy.group["1"].toscreen()))
-    keys.append(Key([mod], "z", lazy.group["2"].toscreen()))
-    keys.append(Key([mod], "a", lazy.group["4"].toscreen()))
-    keys.append(Key([mod], "d", lazy.group["6"].toscreen()))
-    keys.append(Key([mod], "x", lazy.group["7"].toscreen()))
-    keys.append(Key([mod], "s", lazy.group["8"].toscreen()))
-    keys.append(Key([mod], "m", lazy.group["9"].toscreen()))
+    keys.append(Key([mod], "c", lazy.group["1"].toscreen(), desc="Go to group 1"))
+    keys.append(Key([mod], "z", lazy.group["2"].toscreen(), desc="Go to group 2"))
+    keys.append(Key([mod], "a", lazy.group["4"].toscreen(), desc="Go to group 4"))
+    keys.append(Key([mod], "d", lazy.group["6"].toscreen(), desc="Go to group 6"))
+    keys.append(Key([mod], "x", lazy.group["7"].toscreen(), desc="Go to group 7"))
+    keys.append(Key([mod], "s", lazy.group["8"].toscreen(), desc="Go to group 8"))
+    keys.append(Key([mod], "m", lazy.group["9"].toscreen(), desc="Go to group 9"))
 
     for i in groups:
         keys.extend(
