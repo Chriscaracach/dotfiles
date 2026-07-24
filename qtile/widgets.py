@@ -1,5 +1,7 @@
+import os
 import re
 import subprocess
+import time
 
 from libqtile import widget, qtile
 from libqtile.lazy import lazy
@@ -16,6 +18,39 @@ from colors import (
     color_red,
     color_middark,
     color_bg,
+)
+
+# Claude Code attention widget — blinks a robot icon when a Claude Code
+# session is waiting for input. The Notification hook in ~/.claude/settings.json
+# drops a flag file per session; UserPromptSubmit/PostToolUse/SessionEnd hooks
+# clear it. Click the icon to dismiss manually.
+_claude_flag_dir = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "claude-attention"
+
+
+def get_claude_attention_text():
+    try:
+        waiting = any(_claude_flag_dir.iterdir())
+    except OSError:
+        waiting = False
+    if not waiting:
+        return ""
+    # calm blink: alternate bright/dim once per second
+    color = color_light if int(time.time()) % 2 == 0 else color_middark
+    return f'<span foreground="{color}">\U000f06a9</span>'  # nf-md-robot
+
+
+def _dismiss_claude_attention(_):
+    for flag in _claude_flag_dir.glob("*"):
+        flag.unlink(missing_ok=True)
+
+
+claude_attention_widget = widget.GenPollText(
+    update_interval=1,
+    func=get_claude_attention_text,
+    fontsize=26,
+    markup=True,
+    mouse_callbacks={"Button1": lazy.function(_dismiss_claude_attention)},
+    padding=5,
 )
 
 # Groupbox for workspace management
@@ -211,6 +246,7 @@ def init_widgets_list():
     """Initialize and return the widgets list with all widgets"""
     widgets = [
         group_box,
+        claude_attention_widget,
         spacer,
         tray_widget,
         separator,
