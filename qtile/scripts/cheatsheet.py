@@ -340,8 +340,9 @@ HEADER_GAP = 18
 COL_GAP = 56
 KEY_DESC_GAP = 26
 MAX_DESC = 48
-MAX_W_FRAC = 0.95  # of the screen
-MAX_H_FRAC = 0.92
+BAR_H = 50  # qtile top bar (40) + its margins; sheets live in the space below
+MAX_W_FRAC = 0.90  # of the screen width
+MAX_H_FRAC = 0.86  # of the screen height below the bar
 
 
 def render(title, subtitle, sections, colors, screen):
@@ -406,14 +407,14 @@ def render(title, subtitle, sections, colors, screen):
         img_h = int(PAD * 2 + title_block + max(h for _, _, h in col_dims))
         return col_dims, img_w, img_h
 
-    # Try 1-4 columns and keep the layout that fits the screen with the
-    # least shrinking (scale > 1 means it fits at full size)
-    sw, sh = screen
+    # Try 1-4 columns and keep the layout that fits the usable screen area
+    # with the least shrinking (scale > 1 means it fits at full size)
+    sw, usable_h = screen
     best = None
     for ncols in range(1, 5):
         columns = flow(ncols)
         col_dims, img_w, img_h = measure(columns)
-        scale = min(MAX_W_FRAC * sw / img_w, MAX_H_FRAC * sh / img_h)
+        scale = min(MAX_W_FRAC * sw / img_w, MAX_H_FRAC * usable_h / img_h)
         if best is None or scale > best[0]:
             best = (scale, columns, col_dims, img_w, img_h)
     _, columns, col_dims, img_w, img_h = best
@@ -500,9 +501,10 @@ def hide(name):
 def build(name):
     title, subtitle, sections = SECTION_BUILDERS[name]()
     sw, sh, sx, sy = screen_geometry()
-    img = render(title, subtitle, sections, theme_colors(), (sw, sh))
+    usable_h = sh - BAR_H
+    img = render(title, subtitle, sections, theme_colors(), (sw, usable_h))
 
-    scale = min(1.0, MAX_W_FRAC * sw / img.width, MAX_H_FRAC * sh / img.height)
+    scale = min(1.0, MAX_W_FRAC * sw / img.width, MAX_H_FRAC * usable_h / img.height)
     if scale < 1:
         img = img.resize((int(img.width * scale), int(img.height * scale)),
                          Image.LANCZOS)
@@ -517,7 +519,7 @@ def show(name):
     png, (sw, sh, sx, sy) = build(name)
     with Image.open(png) as img:
         x = sx + (sw - img.width) // 2
-        y = sy + (sh - img.height) // 2
+        y = sy + BAR_H + (sh - BAR_H - img.height) // 2
     proc = subprocess.Popen(
         ["feh", "--borderless", "--class", "cheatsheet",
          "--geometry", f"+{x}+{y}", str(png)]
