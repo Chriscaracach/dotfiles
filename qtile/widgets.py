@@ -36,7 +36,10 @@ def get_claude_attention_text():
         return ""
     # calm blink: alternate bright/dim once per second
     color = color_light if int(time.time()) % 2 == 0 else color_middark
-    return f'<span foreground="{color}">\U000f06a9</span>'  # nf-md-robot
+    return (
+        f'<span foreground="{color}">\U000f06a9</span>'  # nf-md-robot
+        f'<span foreground="{color}" size="10240"> Waiting...</span>'  # 10pt
+    )
 
 
 def _dismiss_claude_attention(_):
