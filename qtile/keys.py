@@ -90,24 +90,19 @@ def init_keys(mod, terminal, groups):
         # General
         Key([mod, "control"], "r", lazy.reload_config(), desc="Reload the config"),
         Key([mod, "control"], "q", lazy.shutdown(), desc="Shutdown Qtile"),
-        # Cheatsheets (toggle: press to show, press again to hide)
-        Key(
-            [mod],
-            "F1",
-            lazy.spawn(
-                f"python {os.path.expanduser('~/.config/qtile/scripts/cheatsheet.py')} qtile"
-            ),
-            desc="Toggle qtile cheatsheet",
-        ),
-        Key(
-            [mod],
-            "F2",
-            lazy.spawn(
-                f"python {os.path.expanduser('~/.config/qtile/scripts/cheatsheet.py')} tmux"
-            ),
-            desc="Toggle tmux cheatsheet",
-        ),
     ]
+
+    # Cheatsheets (toggle: press to show, press again to hide)
+    cheatsheet = os.path.expanduser("~/.config/qtile/scripts/cheatsheet.py")
+    for fkey, sheet in [("F1", "qtile"), ("F2", "tmux"), ("F3", "nvim"), ("F4", "rofi")]:
+        keys.append(
+            Key(
+                [mod],
+                fkey,
+                lazy.spawn(f"python {cheatsheet} {sheet}"),
+                desc=f"Toggle {sheet} cheatsheet",
+            )
+        )
 
     # Group shortcuts
     keys.append(Key([mod], "c", lazy.group["1"].toscreen(), desc="Go to group 1"))

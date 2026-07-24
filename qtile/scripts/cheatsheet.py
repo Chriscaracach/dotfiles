@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Toggleable, theme-synced keybinding cheatsheets.
 
-Usage: cheatsheet.py {qtile|tmux} [render]
+Usage: cheatsheet.py {qtile|tmux|nvim|rofi} [render]
 
-Bindings are read live (qtile: keys.py, tmux: the running server), the
-image is rendered with the active theme's colors, and shown with feh.
-Press the bound key once to show, again to hide. The optional "render"
-argument only writes the PNG and prints its path (for debugging).
+Bindings are read live (qtile: keys.py, tmux: the running server,
+nvim: headless keymap dump, rofi: -dump-config), the image is rendered
+with the active theme's colors, and shown with feh. Press the bound key
+once to show, again to hide. The optional "render" argument only writes
+the PNG and prints its path (for debugging).
 """
 
 import os
@@ -27,7 +28,7 @@ CACHE_DIR = Path(os.environ.get("XDG_CACHE_HOME", "~/.cache")).expanduser() / "c
 FONT = "/usr/share/fonts/TTF/HackNerdFontMono-Regular.ttf"
 FONT_BOLD = "/usr/share/fonts/TTF/HackNerdFontMono-Bold.ttf"
 
-SHEETS = ("qtile", "tmux")
+SHEETS = ("qtile", "tmux", "nvim", "rofi")
 
 MOD_NAMES = {"mod4": "Super", "mod1": "Alt", "shift": "Shift", "control": "Ctrl"}
 KEY_NAMES = {
@@ -77,6 +78,14 @@ def pretty_combo(modifiers, key):
     return " + ".join(parts)
 
 
+def load_qtile_keys():
+    sys.path.insert(0, str(QTILE_DIR))
+    from keys import init_keys
+
+    groups = [types.SimpleNamespace(name=str(i)) for i in range(1, 10)]
+    return init_keys("mod4", "terminal", groups)
+
+
 def qtile_category(key):
     commands = getattr(key, "commands", None) or []
     names = {getattr(c, "name", "") for c in commands}
@@ -113,15 +122,9 @@ def collapse_digit_runs(entries):
 
 
 def qtile_sections():
-    sys.path.insert(0, str(QTILE_DIR))
-    from keys import init_keys
-
-    groups = [types.SimpleNamespace(name=str(i)) for i in range(1, 10)]
-    keys = init_keys("mod4", "terminal", groups)
-
     order = ["Launch & Menus", "Windows & Layout", "Groups", "General"]
     sections = {name: [] for name in order}
-    for key in keys:
+    for key in load_qtile_keys():
         desc = key.desc or " ".join(
             getattr(c, "name", "?") for c in (getattr(key, "commands", None) or [])
         )
@@ -201,6 +204,133 @@ def tmux_sections():
 
 
 # --------------------------------------------------------------------------
+# Neovim bindings
+# --------------------------------------------------------------------------
+
+NVIM_MODES = [("n", "Normal"), ("v", "Visual"), ("i", "Insert"), ("t", "Terminal")]
+
+
+def nvim_key_name(lhs, leader):
+    if leader and lhs.startswith(leader) and len(lhs) > len(leader):
+        lhs = "<LDR>" + lhs[len(leader):]
+    lhs = lhs.replace(" ", "<SPC>")
+    # Trailing space keeps chords readable: <C-W>d -> "Ctrl+W d"
+    lhs = re.sub(r"<[Cc]-(.+?)>", r"Ctrl+\1 ", lhs)
+    lhs = re.sub(r"<[AMam]-(.+?)>", r"Alt+\1 ", lhs)
+    lhs = re.sub(r"<[Ss]-(.+?)>", r"Shift+\1 ", lhs)
+    for src, dst in (("<CR>", "Enter"), ("<Esc>", "Esc"), ("<Tab>", "Tab"),
+                     ("<BS>", "Backspace"), ("<Space>", "Space")):
+        lhs = lhs.replace(src, dst)
+    leader_disp = "Spc" if leader == " " else leader
+    lhs = lhs.replace("<LDR>", f"{leader_disp} ").replace("<SPC>", " Space")
+    return re.sub(r"\s+", " ", lhs).strip()
+
+
+def nvim_sections():
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    dump = CACHE_DIR / "nvim-maps.txt"
+    dump.unlink(missing_ok=True)
+    # NvChad registers its mappings via vim.schedule, so dump after a defer
+    lua = (
+        "vim.defer_fn(function() local T=string.char(9); "
+        'local out={"LEADER"..T..(vim.g.mapleader or "\\\\")}; '
+        'for _,mode in ipairs({"n","v","i","t"}) do '
+        "for _,k in ipairs(vim.api.nvim_get_keymap(mode)) do "
+        'if k.desc and k.desc ~= "" and not k.lhs:find("<Plug>") then '
+        "out[#out+1]=mode..T..k.lhs..T..k.desc end end end; "
+        f'vim.fn.writefile(out, "{dump}"); vim.cmd("qa!") end, 500)'
+    )
+    subprocess.run(["nvim", "--headless", "-c", f"lua {lua}"],
+                   capture_output=True, timeout=30)
+
+    leader = " "
+    by_mode = {mode: [] for mode, _ in NVIM_MODES}
+    for line in dump.read_text().splitlines() if dump.exists() else []:
+        parts = line.split("\t", 2)
+        if parts[0] == "LEADER":
+            leader = parts[1] if len(parts) > 1 else " "
+            continue
+        if len(parts) != 3:
+            continue
+        mode, lhs, desc = parts
+        if desc.startswith(":") or mode not in by_mode:  # builtin :help defaults
+            continue
+        desc = re.sub(r"vim\.lsp\.(?:buf\.)?((?:\w+\.)?\w+)\(\)",
+                      lambda m: "LSP " + re.sub(r"[._]", " ", m.group(1)), desc)
+        by_mode[mode].append((nvim_key_name(lhs, leader), desc))
+
+    sections = [(label, sorted(set(by_mode[mode])))
+                for mode, label in NVIM_MODES if by_mode[mode]]
+    leader_disp = "Space" if leader == " " else leader
+    return "Neovim", f"Leader: {leader_disp}", sections
+
+
+# --------------------------------------------------------------------------
+# Rofi bindings
+# --------------------------------------------------------------------------
+
+# Which rofi actions to show (values still come live from -dump-config)
+ROFI_ACTIONS = [
+    ("accept-entry", "Accept selection"),
+    ("accept-custom", "Run typed text as-is"),
+    ("cancel", "Close"),
+    ("mode-next", "Next mode"),
+    ("mode-previous", "Previous mode"),
+    ("row-up", "Move up"),
+    ("row-down", "Move down"),
+    ("page-prev", "Page up"),
+    ("page-next", "Page down"),
+    ("row-first", "First entry"),
+    ("row-last", "Last entry"),
+    ("delete-entry", "Delete entry from history"),
+    ("clear-line", "Clear input"),
+    ("remove-word-back", "Delete word"),
+    ("toggle-case-sensitivity", "Toggle case sensitivity"),
+]
+
+ROFI_KEY_TOKENS = {
+    "Control": "Ctrl", "Return": "Enter", "Escape": "Esc", "space": "Space",
+    "ISO_Left_Tab": "Shift+Tab", "KP_Enter": "Enter", "BackSpace": "Backspace",
+    "Page_Up": "PgUp", "Page_Down": "PgDn", "grave": "` (backtick)",
+    "bracketleft": "[", "bracketright": "]",
+}
+
+
+def rofi_binding_name(value):
+    alts = []
+    for alt in value.split(","):
+        if alt.startswith(("dead_", "KP_")):  # skip dead-key/numpad variants
+            continue
+        pretty = "+".join(ROFI_KEY_TOKENS.get(t, t) for t in alt.split("+"))
+        if pretty not in alts:
+            alts.append(pretty)
+    return " / ".join(alts[:3])
+
+
+def rofi_sections():
+    menus = []
+    for key in load_qtile_keys():
+        for c in getattr(key, "commands", None) or []:
+            args = " ".join(str(a) for a in (getattr(c, "args", None) or ()))
+            if getattr(c, "name", "") == "spawn" and "menus/" in args:
+                menus.append((pretty_combo(key.modifiers, key.key), key.desc or args))
+                break
+
+    config = {}
+    out = subprocess.run(["rofi", "-dump-config"], capture_output=True, text=True).stdout
+    for line in out.splitlines():  # defaults are dumped as /* kb-…: "…"; */
+        m = re.match(r'^\s*(?:/\*)?\s*(kb-[a-z-]+):\s*"([^"]*)"\s*;', line)
+        if m:
+            config[m.group(1)] = m.group(2)
+    inside = [(rofi_binding_name(config[f"kb-{name}"]), desc)
+              for name, desc in ROFI_ACTIONS if config.get(f"kb-{name}")]
+
+    sections = [(name, entries) for name, entries in
+                [("Menus", menus), ("Inside rofi", inside)] if entries]
+    return "Rofi", "Launcher & menus", sections
+
+
+# --------------------------------------------------------------------------
 # Rendering
 # --------------------------------------------------------------------------
 
@@ -210,17 +340,17 @@ HEADER_GAP = 18
 COL_GAP = 56
 KEY_DESC_GAP = 26
 MAX_DESC = 48
-TARGET_COL_H = 780
+MAX_W_FRAC = 0.95  # of the screen
+MAX_H_FRAC = 0.92
 
 
-def render(title, subtitle, sections, colors):
+def render(title, subtitle, sections, colors, screen):
     font = ImageFont.truetype(FONT, 17)
     font_bold = ImageFont.truetype(FONT_BOLD, 17)
     font_header = ImageFont.truetype(FONT_BOLD, 20)
     font_title = ImageFont.truetype(FONT_BOLD, 30)
     font_small = ImageFont.truetype(FONT, 14)
 
-    # Flatten sections into rows, then flow rows into balanced columns
     rows = []
     for name, entries in sections:
         rows.append(("header", name))
@@ -228,45 +358,65 @@ def render(title, subtitle, sections, colors):
             if len(desc) > MAX_DESC:
                 desc = desc[: MAX_DESC - 1] + "…"
             rows.append(("entry", combo, desc))
+    if not rows:
+        sys.exit("no bindings found")
 
-    total_h = sum(ROW_H + (HEADER_GAP if r[0] == "header" else 0) for r in rows)
-    ncols = max(1, min(4, -(-total_h // TARGET_COL_H)))
-    col_target = total_h / ncols
+    def row_height(row):
+        return ROW_H + (HEADER_GAP if row[0] == "header" else 0)
 
-    columns, current, current_h = [], [], 0
-    for row in rows:
-        row_h = ROW_H + (HEADER_GAP if row[0] == "header" else 0)
-        if current and current_h + row_h / 2 > col_target and len(columns) < ncols - 1:
-            columns.append(current)
-            current, current_h = [], 0
-        current.append(row)
-        current_h += row_h
-    columns.append(current)
-    # A header as the last row of a column belongs at the top of the next one
-    for i in range(len(columns) - 1):
-        if columns[i] and columns[i][-1][0] == "header":
-            columns[i + 1].insert(0, columns[i].pop())
+    def flow(ncols):
+        total_h = sum(row_height(r) for r in rows)
+        col_target = total_h / ncols
+        columns, current, current_h = [], [], 0
+        for row in rows:
+            if current and current_h + row_height(row) / 2 > col_target \
+                    and len(columns) < ncols - 1:
+                columns.append(current)
+                current, current_h = [], 0
+            current.append(row)
+            current_h += row_height(row)
+        columns.append(current)
+        # A header as the last row of a column belongs at the top of the next
+        for i in range(len(columns) - 1):
+            if columns[i] and columns[i][-1][0] == "header":
+                columns[i + 1].insert(0, columns[i].pop())
+        return columns
 
     measurer = ImageDraw.Draw(Image.new("RGB", (1, 1)))
 
     def width(text, f):
         return measurer.textlength(text, font=f)
 
-    col_dims = []
-    for col in columns:
-        key_w = max([width(r[1], font_bold) for r in col if r[0] == "entry"], default=0)
-        desc_w = max(
-            [width(r[2], font) for r in col if r[0] == "entry"]
-            + [width(r[1], font_header) for r in col if r[0] == "header"],
-            default=0,
-        )
-        height = sum(ROW_H + (HEADER_GAP if r[0] == "header" else 0) for r in col)
-        col_dims.append((key_w, desc_w, height))
-
     title_block = 84
-    img_w = int(PAD * 2 + sum(k + KEY_DESC_GAP + d for k, d, _ in col_dims)
-                + COL_GAP * (len(columns) - 1))
-    img_h = int(PAD * 2 + title_block + max(h for _, _, h in col_dims))
+
+    def measure(columns):
+        col_dims = []
+        for col in columns:
+            key_w = max([width(r[1], font_bold) for r in col if r[0] == "entry"],
+                        default=0)
+            desc_w = max(
+                [width(r[2], font) for r in col if r[0] == "entry"]
+                + [width(r[1], font_header) for r in col if r[0] == "header"],
+                default=0,
+            )
+            height = sum(row_height(r) for r in col)
+            col_dims.append((key_w, desc_w, height))
+        img_w = int(PAD * 2 + sum(k + KEY_DESC_GAP + d for k, d, _ in col_dims)
+                    + COL_GAP * (len(columns) - 1))
+        img_h = int(PAD * 2 + title_block + max(h for _, _, h in col_dims))
+        return col_dims, img_w, img_h
+
+    # Try 1-4 columns and keep the layout that fits the screen with the
+    # least shrinking (scale > 1 means it fits at full size)
+    sw, sh = screen
+    best = None
+    for ncols in range(1, 5):
+        columns = flow(ncols)
+        col_dims, img_w, img_h = measure(columns)
+        scale = min(MAX_W_FRAC * sw / img_w, MAX_H_FRAC * sh / img_h)
+        if best is None or scale > best[0]:
+            best = (scale, columns, col_dims, img_w, img_h)
+    _, columns, col_dims, img_w, img_h = best
 
     img = Image.new("RGB", (img_w, img_h), colors["color_bg"])
     draw = ImageDraw.Draw(img)
@@ -309,6 +459,14 @@ def render(title, subtitle, sections, colors):
 # Show / hide
 # --------------------------------------------------------------------------
 
+SECTION_BUILDERS = {
+    "qtile": qtile_sections,
+    "tmux": tmux_sections,
+    "nvim": nvim_sections,
+    "rofi": rofi_sections,
+}
+
+
 def screen_geometry():
     out = subprocess.run(["xrandr", "--current"], capture_output=True, text=True).stdout
     m = re.search(r" connected primary (\d+)x(\d+)\+(\d+)\+(\d+)", out) or re.search(
@@ -340,12 +498,12 @@ def hide(name):
 
 
 def build(name):
-    title, subtitle, sections = qtile_sections() if name == "qtile" else tmux_sections()
-    img = render(title, subtitle, sections, theme_colors())
-
+    title, subtitle, sections = SECTION_BUILDERS[name]()
     sw, sh, sx, sy = screen_geometry()
-    if img.height > sh * 0.92:  # keep the sheet on screen
-        scale = sh * 0.92 / img.height
+    img = render(title, subtitle, sections, theme_colors(), (sw, sh))
+
+    scale = min(1.0, MAX_W_FRAC * sw / img.width, MAX_H_FRAC * sh / img.height)
+    if scale < 1:
         img = img.resize((int(img.width * scale), int(img.height * scale)),
                          Image.LANCZOS)
 

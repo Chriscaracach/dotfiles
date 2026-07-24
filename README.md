@@ -34,7 +34,7 @@ Positioned top-right, themed to match the active palette.
 One rofi menu (`mod+u`) re-themes the whole desktop — Qtile, Alacritty, Rofi, Dunst, fish, and tmux — by flipping a single symlink (`~/.config/themes/current`). Every app imports its colors from that path natively, so there's no config rewriting and nothing to drift. Ships with Nord, Gruvbox, and Material Deep Ocean; adding a theme is just a new folder with six small color files.
 
 **Keybinding cheatsheets**
-`mod+F1` (Qtile) and `mod+F2` (tmux) toggle an on-screen cheatsheet — press to show, press again to hide. Nothing is maintained by hand: `qtile/scripts/cheatsheet.py` reads the bindings live (Qtile from `keys.py`, tmux from the running server's `list-keys`), renders a PNG with Pillow using the active theme's colors, and displays it centered with feh. Switching themes re-skins the cheatsheets automatically. Requires `feh`.
+`mod+F1`–`mod+F4` toggle on-screen cheatsheets for Qtile, tmux, Neovim, and rofi — press to show, press again to hide. Nothing is maintained by hand: `qtile/scripts/cheatsheet.py` reads the bindings live (Qtile from `keys.py`, tmux from the running server's `list-keys`, Neovim from a headless keymap dump, rofi from `-dump-config`), renders a PNG with Pillow using the active theme's colors, and displays it centered with feh, auto-fitting the layout to the screen. Switching themes re-skins the cheatsheets automatically. Requires `feh`.
 
 ## Installation
 
