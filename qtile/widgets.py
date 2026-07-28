@@ -7,6 +7,8 @@ from libqtile import widget, qtile
 from libqtile.lazy import lazy
 from keyboard_utils import get_layout, toggle_layout
 
+import sni_chromium_fix  # noqa: F401 — patches StatusNotifier for Chromium/Electron tray icons (Slack, Drata)
+
 # from fan_status import FanStatus
 from screen_recorder import get_recording_status_text, toggle_recording
 
@@ -36,10 +38,7 @@ def get_claude_attention_text():
         return ""
     # calm blink: alternate bright/dim once per second
     color = color_light if int(time.time()) % 2 == 0 else color_middark
-    return (
-        f'<span foreground="{color}">\U000f06a9</span>'  # nf-md-robot
-        f'<span foreground="{color}" size="10240"> Waiting...</span>'  # 10pt
-    )
+    return f'<span foreground="{color}">\U000f06a9</span>'  # nf-md-robot
 
 
 def _dismiss_claude_attention(_):
