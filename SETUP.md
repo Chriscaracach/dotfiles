@@ -266,3 +266,19 @@ nvm install v22.22.2
 5. Run `nitrogen --restore` or pick a wallpaper
 6. `sudo systemctl enable --now NetworkManager`
 7. Reboot or `startx`
+
+---
+
+## Temporary workarounds
+
+**`qtile/sni_chromium_fix.py`** — monkeypatch so Chromium/Electron tray icons
+(Slack, Drata Agent, …) show up in the `StatusNotifier` widget. Qtile drops
+these items because Chromium registers them at a non-standard D-Bus path
+(`/org/chromium/StatusNotifierItem/1`) and doesn't implement introspection,
+so qtile falls back to the wrong path and crashes fetching the icon.
+Related upstream issue: https://github.com/qtile/qtile/issues/3418
+
+Written against qtile 0.36.0. **Delete this file (and its import at the top
+of `qtile/widgets.py`) once a qtile release shows Electron tray icons without
+it** — after a qtile upgrade, comment out the import and check if Slack/Drata
+icons still appear.
