@@ -150,21 +150,24 @@ Start tmux and press `prefix + I` (Alt+Space, then Shift+i) to install plugins.
 
 ---
 
-## 9. Neovim (NvChad)
+## 9. Neovim
 
 ### Packages
 ```bash
-sudo pacman -S neovim git gcc make
+sudo pacman -S neovim git gcc make tree-sitter-cli fzf lazygit github-cli
 ```
 
-### NvChad (the distro used)
+Requires Neovim 0.12+ (built-in `vim.pack`).
+
+### Config
 ```bash
-git clone https://github.com/NvChad/starter ~/.config/nvim
-nvim   # triggers lazy.nvim bootstrap on first launch
+cp -r ~/path/to/dotfiles/nvim ~/.config/nvim
+nvim   # first launch installs plugins, treesitter parsers and Mason tools
 ```
 
-> **Note:** The `~/.config/nvim` folder from dotfiles already has the full config.
-> Skip the clone above if restoring from dotfiles — just run `nvim` and let lazy sync.
+- Plugins are pinned in `nvim-pack-lock.json`; update with `:lua vim.pack.update()`
+- Colors come from `~/.config/themes/current/nvim.lua`
+- GitHub PRs (octo) need `gh auth login`; Claude Code needs the `claude` CLI
 
 ---
 
