@@ -54,6 +54,22 @@ map("n", "<leader>gq", "<cmd>DiffviewClose<cr>", { desc = "Close diff view" })
 map("n", "<leader>gp", "<cmd>Octo pr list<cr>", { desc = "PR list" })
 map("n", "<leader>gg", "<cmd>LazyGit<cr>", { desc = "LazyGit" })
 
+-- Bottom terminal: hiding it keeps the shell running
+local term_buf
+map("n", "<leader>t", function()
+  local win = term_buf and vim.fn.bufwinid(term_buf) or -1
+  if win ~= -1 then return pcall(vim.api.nvim_win_close, win, false) end
+  vim.cmd("botright 15split")
+  if term_buf and vim.api.nvim_buf_is_valid(term_buf) then
+    vim.api.nvim_win_set_buf(0, term_buf)
+  else
+    vim.cmd.terminal()
+    term_buf = vim.api.nvim_get_current_buf()
+    vim.bo[term_buf].buflisted = false
+  end
+  vim.cmd.startinsert()
+end, { desc = "Toggle terminal" })
+
 -- Claude Code
 map("n", "<leader>ac", "<cmd>ClaudeCode<cr>", { desc = "Claude toggle" })
 map("n", "<leader>af", "<cmd>ClaudeCodeFocus<cr>", { desc = "Claude focus" })
@@ -61,3 +77,4 @@ map("n", "<leader>ar", "<cmd>ClaudeCode --resume<cr>", { desc = "Claude resume" 
 map("n", "<leader>aC", "<cmd>ClaudeCode --continue<cr>", { desc = "Claude continue" })
 map("x", "<leader>as", "<cmd>ClaudeCodeSend<cr>", { desc = "Claude send selection" })
 map("t", "<C-h>", "<C-\\><C-n><C-w>h", { desc = "Back to code from Claude" })
+map("n", "<C-h>", "<cmd>ClaudeCodeFocus<cr>", { desc = "Focus Claude" })
