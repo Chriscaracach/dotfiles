@@ -226,11 +226,11 @@ def nvim_key_name(lhs, leader):
     return re.sub(r"\s+", " ", lhs).strip()
 
 
-def nvim_sections():
-    CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    dump = CACHE_DIR / "nvim-maps.txt"
+def nvim_keymap_dump(name, *nvim_args):
+    """Lines of mode<TAB>lhs<TAB>desc (plus a LEADER line) from a headless nvim."""
+    dump = CACHE_DIR / name
     dump.unlink(missing_ok=True)
-    # NvChad registers its mappings via vim.schedule, so dump after a defer
+    # Dump after a defer so mappings registered via vim.schedule are included
     lua = (
         "vim.defer_fn(function() local T=string.char(9); "
         'local out={"LEADER"..T..(vim.g.mapleader or "\\\\")}; '
@@ -240,15 +240,24 @@ def nvim_sections():
         "out[#out+1]=mode..T..k.lhs..T..k.desc end end end; "
         f'vim.fn.writefile(out, "{dump}"); vim.cmd("qa!") end, 500)'
     )
-    subprocess.run(["nvim", "--headless", "-c", f"lua {lua}"],
+    subprocess.run(["nvim", *nvim_args, "--headless", "-c", f"lua {lua}"],
                    capture_output=True, timeout=30)
+    return dump.read_text().splitlines() if dump.exists() else []
+
+
+def nvim_sections():
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    # Hide nvim's built-in maps (the ones `nvim --clean` also has)
+    builtin = set(nvim_keymap_dump("nvim-maps-builtin.txt", "--clean"))
 
     leader = " "
     by_mode = {mode: [] for mode, _ in NVIM_MODES}
-    for line in dump.read_text().splitlines() if dump.exists() else []:
+    for line in nvim_keymap_dump("nvim-maps.txt"):
         parts = line.split("\t", 2)
         if parts[0] == "LEADER":
             leader = parts[1] if len(parts) > 1 else " "
+            continue
+        if line in builtin:
             continue
         if len(parts) != 3:
             continue

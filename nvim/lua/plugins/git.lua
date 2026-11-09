@@ -1,6 +1,4 @@
-require("gitsigns").setup({
-  current_line_blame_opts = { delay = 300 },
-})
+require("gitsigns").setup()
 
 require("diffview").setup({
   enhanced_diff_hl = true,
@@ -34,9 +32,6 @@ local function float_term(cmd)
 end
 
 vim.api.nvim_create_user_command("LazyGit", function() float_term({ "lazygit" }) end, {})
-vim.api.nvim_create_user_command("LazyGitFile", function()
-  float_term({ "lazygit", "-f", vim.fn.expand("%:p") })
-end, {})
 
 -- Review the whole branch (commits + uncommitted work) against the default branch
 local function default_branch()
