@@ -16,7 +16,7 @@ Minimal TOML config. Nord color scheme, Hack Nerd Font at 10pt.
 Managed with Fisher. NVM integration for Node version switching, pnpm and bun on PATH.
 
 **Multiplexer — Tmux**
-Alt+Space prefix, vim-style pane resizing, status bar on top with CPU/memory monitor. Plugins managed with tpm.
+Alt+Space prefix, vim-style pane resizing. Minimal transparent status bar on top: a mode dot (red on prefix, yellow in copy mode), windows named after their directory, and the pane's cwd plus git branch on the right, divided from the panes by a thin rule. Theme files hold only a color palette (`@thm_*` options); the layout lives once in `tmux.conf`. Yanks reach the system clipboard over OSC 52, so no xclip/wl-copy. No plugins (tpm stays loaded).
 
 **Editor — Neovim**
 Minimal config from scratch on Neovim 0.12, built for reviewing agent changes. Built-in `vim.pack`, LSP completion, statusline and tabline; about a dozen plugins (diffview, gitsigns, octo, claudecode.nvim, fzf-lua, nvim-tree, treesitter, conform). LSP for TypeScript, Python, Lua and web via Mason. Follows the theme switcher live.
