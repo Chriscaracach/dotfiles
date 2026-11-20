@@ -57,7 +57,7 @@ claude_attention_widget = widget.GenPollText(
 
 # Groupbox for workspace management
 group_box = widget.GroupBox(
-    font="Hack Nerd Font Mono",
+    font="monospace",
     fontsize=24,
     highlight_method="block",
     this_current_screen_border=color_middark,

@@ -25,8 +25,15 @@ THEME_LINK = Path("~/.config/themes/current").expanduser()
 RUNTIME_DIR = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp"))
 CACHE_DIR = Path(os.environ.get("XDG_CACHE_HOME", "~/.cache")).expanduser() / "cheatsheets"
 
-FONT = "/usr/share/fonts/TTF/HackNerdFontMono-Regular.ttf"
-FONT_BOLD = "/usr/share/fonts/TTF/HackNerdFontMono-Bold.ttf"
+def font_file(pattern):
+    """Resolve a fontconfig pattern to a file path (Pillow needs a path).
+    The family comes from ~/.config/fontconfig/fonts.conf."""
+    return subprocess.run(["fc-match", "-f", "%{file}", pattern],
+                          capture_output=True, text=True, check=True).stdout
+
+
+FONT = font_file("monospace")
+FONT_BOLD = font_file("monospace:bold")
 
 SHEETS = ("qtile", "tmux", "nvim", "rofi")
 

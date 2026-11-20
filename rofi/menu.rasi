@@ -40,7 +40,7 @@ textbox {
     text-color:       @accent;
     horizontal-align: 0.5;
     vertical-align:   0.5;
-    font:             "Hack Nerd Font Mono 44";
+    font:             "monospace 44";
 }
 
 inputbar {
@@ -55,7 +55,7 @@ entry {
     text-color:        @fg;
     placeholder:       "Search...";
     placeholder-color: @fg-dim;
-    font:              "Hack Nerd Font Mono 12";
+    font:              "monospace 12";
 }
 
 listview {
@@ -75,7 +75,7 @@ element normal normal  { background-color: transparent; }
 element selected normal { background-color: @bg-alt; text-color: @accent; }
 
 element-text {
-    font:             "Hack Nerd Font Mono 12";
+    font:             "monospace 12";
     text-color:       inherit;
     vertical-align:   0.5;
 }

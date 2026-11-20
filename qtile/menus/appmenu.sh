@@ -12,7 +12,7 @@ rofi -show drun \
                 }
                 textbox-arch {
                   content: "";
-                  font: "Hack Nerd Font Mono 44";
+                  font: "monospace 44";
                   text-color: #88c0d0;
                   horizontal-align: 0.5;
                   vertical-align: 0.5;

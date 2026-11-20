@@ -44,7 +44,7 @@ keys = init_keys(mod, terminal, groups)
 layouts, floating_layout = init_layouts(color_dark, color_light)
 
 widget_defaults = dict(
-    font="Hack Nerd Font Mono",
+    font="monospace",
     fontsize=14,
     padding=5,
 )
