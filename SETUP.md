@@ -59,10 +59,8 @@ sudo pacman -S \
 sudo pacman -S rofi
 ```
 
-### Fonts (required for Nerd Font glyphs in menus)
-```bash
-sudo pacman -S ttf-hack-nerd
-```
+### Fonts
+See [12. Fonts](#12-fonts). Rofi asks for `monospace`, which `fontconfig/fonts.conf` resolves.
 
 ### Notes
 - `mod+space` → app launcher (`~/.config/qtile/menus/appmenu.sh`)
@@ -88,7 +86,7 @@ No extra dependencies. Config lives in `~/.config/alacritty/`.
 sudo pacman -S dunst
 ```
 
-Font used: `Hack Nerd Font Mono` — covered by `ttf-hack-nerd` above.
+Font: `monospace`, resolved by `fontconfig/fonts.conf` (see [12. Fonts](#12-fonts)).
 
 ---
 
@@ -194,16 +192,12 @@ Config uses:
 
 ---
 
-## 12. Fonts summary
+## 12. Fonts
 
-All at once:
+One font for everything, named once in `fontconfig/fonts.conf`. Details, how to change it, and the gsettings commands: [`fontconfig/README.md`](fontconfig/README.md).
 
 ```bash
-sudo pacman -S \
-  ttf-hack-nerd \
-  noto-fonts \
-  noto-fonts-emoji \
-  noto-fonts-extra
+grep -v '^#' fontconfig/packages.txt | sudo pacman -S --needed -
 ```
 
 ---
@@ -249,8 +243,8 @@ sudo pacman -S \
   flameshot brightnessctl ffmpeg \
   pipewire-pulse gnome-disk-utility xorg-setxkbmap \
   fish tmux neovim git gcc make \
-  ttf-hack-nerd noto-fonts noto-fonts-emoji noto-fonts-extra \
   ly
+grep -v '^#' fontconfig/packages.txt | sudo pacman -S --needed -
 
 # Fisher
 curl -sL https://raw.githubusercontent.com/jorgebucaran/fisher/main/functions/fisher.fish | source && fisher install jorgebucaran/fisher
@@ -268,7 +262,8 @@ nvm install v22.22.2
 4. `ln -s ~/.config/themes/nord ~/.config/themes/current` (or any theme)
 5. Run `nitrogen --restore` or pick a wallpaper
 6. `sudo systemctl enable --now NetworkManager`
-7. Reboot or `startx`
+7. Font settings for GNOME/portal apps: the three `gsettings` commands in `fontconfig/README.md`, then `fc-cache -f`
+8. Reboot or `startx`
 
 ---
 

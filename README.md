@@ -10,7 +10,7 @@ My personal Linux desktop configuration. Everything here is what I actually use 
 Python-based tiling WM with a modular config split across dedicated files for keybindings, layouts, widgets, and colors. Nine workspaces with Nerd Font icons, vim-style navigation (hjkl), and a floating layout layer on top. Autostart handles the compositor, notifications, network applet, and monitor detection.
 
 **Terminal — Alacritty**
-Minimal TOML config. Nord color scheme, Hack Nerd Font at 10pt.
+Minimal TOML config. Colors from the active theme, `monospace` at 10pt.
 
 **Shell — Fish**
 Managed with Fisher. NVM integration for Node version switching, pnpm and bun on PATH.
@@ -52,7 +52,7 @@ Tmux is the exception — its config lives at `~/.tmux.conf`:
 ln -s ~/path/to/dotfiles/tmux/tmux.conf ~/.tmux.conf
 ```
 
-Fonts required: **Hack Nerd Font** (for Qtile widgets, Alacritty, and Neovim icons).
+Fonts: one font for the whole desktop, named once in [`fontconfig/fonts.conf`](fontconfig/README.md); every app just asks for `monospace` or `Sans`. Packages: `fontconfig/packages.txt`.
 
 ## On open source
 
