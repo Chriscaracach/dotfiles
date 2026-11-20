@@ -1,0 +1,19 @@
+# Font packages. Install with:
+#   grep -v '^#' fontconfig/packages.txt | sudo pacman -S --needed -
+# (see fontconfig/README.md for what each one is for)
+
+# The font — the one family named in fonts.conf
+ttf-hack-nerd
+
+# Colour emoji
+noto-fonts-emoji
+
+# Icon glyphs fallback (so any font gets Nerd Font icons)
+ttf-nerd-fonts-symbols
+
+# Fallback coverage for scripts the font lacks (CJK, Arabic, ...)
+noto-fonts
+noto-fonts-cjk
+
+# Metric-compatible Arial/Times/Courier for pages & documents that name them
+ttf-liberation
