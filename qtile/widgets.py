@@ -91,7 +91,7 @@ net_icon = widget.TextBox(
 net_widget = widget.Net(
     foreground=color_light,
     format="{down:.0f}{down_suffix:<2} ↓↑ {up:.0f}{up_suffix:<2}",
-    width=110,
+    width=155,  # fits the widest text, "1023kB ↓↑ 1023kB" (144px at 14px) + padding
 )
 
 # RAM widgets
@@ -115,7 +115,7 @@ cpu_icon = widget.TextBox(
 cpu_widget = widget.CPU(
     foreground=color_light,
     format="{load_percent}%",
-    width=45,
+    width=65,  # fits "100.0%" (54px at 14px) + padding
 )
 
 # Volume widgets
