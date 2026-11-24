@@ -28,11 +28,14 @@ The only other fonts you'll see:
 3. Apply:
    ```bash
    fc-cache -f
-   qtile cmd-obj -o cmd -f reload_config; dunstctl reload; touch ~/.config/alacritty/alacritty.toml
+   qtile cmd-obj -o cmd -f restart      # a reload is not enough: qtile reads fontconfig only at startup
+   dunstctl reload; touch ~/.config/alacritty/alacritty.toml
    ```
    GTK apps, browsers and everything else pick it up on next launch.
 
-For a monospace font in a terminal grid, prefer its `Mono` variant (e.g. `Hack Nerd Font Mono`), so icons stay one cell wide.
+A plain (unpatched) font is fine: icons come from Symbols Nerd Font. If you use a Nerd-patched font instead, prefer its `Mono` variant so icons stay one cell wide in the terminal.
+
+Current font: **Monaspace Neon** (`otf-monaspace`). It has no Greek or Cyrillic; those fall back to Noto.
 
 ## Who asks for what
 
