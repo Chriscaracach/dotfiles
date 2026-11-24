@@ -194,10 +194,12 @@ Config uses:
 
 ## 12. Fonts
 
-One font for everything, named once in `fontconfig/fonts.conf`. Details, how to change it, and the gsettings commands: [`fontconfig/README.md`](fontconfig/README.md).
+One font for everything, for every user on the machine, named once in `fontconfig/fonts.conf` (installed as `/etc/fonts/local.conf`). Details and how to change it: [`fontconfig/README.md`](fontconfig/README.md).
 
 ```bash
 grep -v '^#' fontconfig/packages.txt | sudo pacman -S --needed -
+sudo fontconfig/install-system.sh   # once per machine
+fontconfig/adopt-system.sh          # once per user
 ```
 
 ---
@@ -262,7 +264,7 @@ nvm install v22.22.2
 4. `ln -s ~/.config/themes/nord ~/.config/themes/current` (or any theme)
 5. Run `nitrogen --restore` or pick a wallpaper
 6. `sudo systemctl enable --now NetworkManager`
-7. Font settings for GNOME/portal apps: the three `gsettings` commands in `fontconfig/README.md`, then `fc-cache -f`
+7. Fonts: `sudo fontconfig/install-system.sh` (once per machine), then `fontconfig/adopt-system.sh` (once per user)
 8. Reboot or `startx`
 
 ---

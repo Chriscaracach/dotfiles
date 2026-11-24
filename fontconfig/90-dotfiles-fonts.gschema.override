@@ -1,0 +1,8 @@
+# Font defaults for every user. Installed by fontconfig/install-system.sh.
+# Generic names only; the actual font is chosen in /etc/fonts/local.conf.
+[org.gnome.desktop.interface]
+font-name='Sans 11'
+monospace-font-name='Monospace 11'
+document-font-name='Sans 11'
+font-antialiasing='grayscale'
+font-hinting='slight'
