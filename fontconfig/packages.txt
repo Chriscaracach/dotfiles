@@ -2,9 +2,8 @@
 #   grep -v '^#' fontconfig/packages.txt | sudo pacman -S --needed -
 # (see fontconfig/README.md for what each one is for)
 
-# The font — the one family named in fonts.conf (Monaspace Neon).
-# Plain build: icons come from ttf-nerd-fonts-symbols below.
-otf-monaspace
+# The font — the one family named in fonts.conf (Hack Nerd Font Mono).
+ttf-hack-nerd
 
 # Colour emoji
 noto-fonts-emoji

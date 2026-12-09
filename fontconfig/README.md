@@ -54,7 +54,7 @@ qtile cmd-obj -o cmd -f restart
 
 A plain (unpatched) font is fine: icons come from Symbols Nerd Font. If you use a Nerd-patched font instead, prefer its `Mono` variant so icons stay one cell wide in the terminal.
 
-Current font: **Monaspace Neon** (`otf-monaspace`). It has no Greek or Cyrillic; those fall back to Noto.
+Current font: **Hack Nerd Font Mono** (`ttf-hack-nerd`).
 
 ## Who asks for what
 
