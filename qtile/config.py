@@ -16,6 +16,16 @@ from libqtile.config import Click, Drag, Group, Key, Match, Screen
 from libqtile.lazy import lazy
 from libqtile.utils import guess_terminal
 
+# |--- TEMPORARY WORKAROUND - remove once qtile is fixed ---|#
+# qtile 0.37.1 calls UnmapWindowUnchecked, which python-xcffib 1.11.0 removed.
+# Without it every window hide fails: group switching, focus and borders break.
+# Upstream bug: https://github.com/qtile/qtile/issues/6159
+# Added 2026-12-24. Delete this block when a qtile release contains the fix.
+from xcffib.xproto import xprotoExtension
+
+if not hasattr(xprotoExtension, "UnmapWindowUnchecked"):
+    xprotoExtension.UnmapWindowUnchecked = xprotoExtension.UnmapWindow
+
 from colors import *
 from keys import init_keys
 from layouts import init_layouts
