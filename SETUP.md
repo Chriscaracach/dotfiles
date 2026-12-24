@@ -200,21 +200,19 @@ Start tmux and press `prefix + I` (Alt+Space, then Shift+i) to install plugins.
 
 ---
 
-## 9. Neovim (NvChad)
+## 9. Neovim
 
 ### Packages
 ```bash
-sudo pacman -S neovim git gcc make
+sudo pacman -S neovim git gcc make tree-sitter-cli fzf lazygit github-cli
 ```
 
-### NvChad (the distro used)
-```bash
-git clone https://github.com/NvChad/starter ~/.config/nvim
-nvim   # triggers lazy.nvim bootstrap on first launch
-```
+Requires Neovim 0.12+ (built-in `vim.pack`). `bin/install.sh` links `~/.config/nvim`;
+the first launch installs plugins, treesitter parsers and Mason tools.
 
-> **Note:** The `~/.config/nvim` folder from dotfiles already has the full config.
-> Skip the clone above if restoring from dotfiles — just run `nvim` and let lazy sync.
+- Plugins are pinned in `nvim-pack-lock.json`; update with `:lua vim.pack.update()`
+- Colors come from `~/.config/themes/current/nvim.lua`
+- GitHub PRs (octo) need `gh auth login`; Claude Code needs the `claude` CLI
 
 ---
 
@@ -372,7 +370,7 @@ sudo pacman -S \
   network-manager-applet pcmanfm arandr lxappearance \
   flameshot brightnessctl ffmpeg \
   pipewire-pulse gnome-disk-utility xorg-setxkbmap \
-  fish tmux neovim git gcc make \
+  fish tmux neovim git gcc make tree-sitter-cli fzf lazygit github-cli \
   ttf-hack-nerd noto-fonts noto-fonts-emoji noto-fonts-extra \
   ly
 
@@ -389,7 +387,7 @@ nvm install v22.22.2
 1. `sh ~/prog/dotfiles/bin/install.sh` — this does the symlinking, and creates
    the `themes/current` symlink and `~/wallpapers` for you
 2. `chsh -s /usr/bin/fish`
-3. Run `nvim` once to trigger plugin sync
+3. Run `nvim` once to install plugins, parsers and Mason tools
 4. Clone tpm, then `prefix + I` inside tmux
 5. Pick a wallpaper with `mod+w`
 6. `sudo systemctl enable --now NetworkManager`

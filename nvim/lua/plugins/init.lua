@@ -1,74 +1,35 @@
-return {
-  {
-    "stevearc/conform.nvim",
-    -- event = 'BufWritePre', -- uncomment for format on save
-    opts = require "configs.conform",
-  },
+-- Plugins are managed by the built-in vim.pack (:h vim.pack)
+-- Update: :lua vim.pack.update()    Lockfile: nvim-pack-lock.json
 
-  -- These are some examples, uncomment them if you want to see them work!
-  {
-    "neovim/nvim-lspconfig",
-    config = function()
-      require "configs.lspconfig"
-    end,
-  },
+vim.api.nvim_create_autocmd("PackChanged", {
+  callback = function(ev)
+    local name, kind = ev.data.spec.name, ev.data.kind
+    if name == "nvim-treesitter" and kind == "update" then
+      if not ev.data.active then vim.cmd.packadd("nvim-treesitter") end
+      vim.cmd("TSUpdate")
+    end
+  end,
+})
 
-  -- test new blink
-  -- { import = "nvchad.blink.lazyspec" },
+local gh = function(repo) return "https://github.com/" .. repo end
 
-  {
-    "nvim-tree/nvim-tree.lua",
-    opts = {
-      filters = {
-        dotfiles = false,
-        git_ignored = false,
-      },
-    },
-  },
+vim.pack.add({
+  gh("nvim-tree/nvim-web-devicons"),
+  gh("nvim-lua/plenary.nvim"),
+  { src = gh("nvim-treesitter/nvim-treesitter"), version = "main" },
+  gh("stevearc/conform.nvim"),
+  gh("ibhagwan/fzf-lua"),
+  gh("nvim-tree/nvim-tree.lua"),
+  gh("windwp/nvim-autopairs"),
+  gh("sphamba/smear-cursor.nvim"),
+  gh("lewis6991/gitsigns.nvim"),
+  gh("sindrets/diffview.nvim"),
+  gh("pwntester/octo.nvim"),
+  gh("coder/claudecode.nvim"),
+  gh("neovim/nvim-lspconfig"),
+  gh("mason-org/mason.nvim"),
+}, { confirm = false })
 
-  {
-    "kevinhwang91/nvim-ufo",
-    dependencies = "kevinhwang91/promise-async",
-    event = "BufReadPost",
-    config = function()
-      vim.o.foldcolumn = "1"
-      vim.o.foldlevel = 99
-      vim.o.foldlevelstart = 99
-      vim.o.foldenable = true
-
-      require("ufo").setup {
-        provider_selector = function()
-          return { "treesitter", "indent" }
-        end,
-      }
-
-      local map = vim.keymap.set
-      map("n", "zR", require("ufo").openAllFolds, { desc = "Open all folds" })
-      map("n", "zM", require("ufo").closeAllFolds, { desc = "Close all folds" })
-    end,
-  },
-
-  {
-    "folke/trouble.nvim",
-    cmd = "Trouble",
-    opts = {},
-  },
-
-  {
-    "kdheepak/lazygit.nvim",
-    cmd = { "LazyGit", "LazyGitCurrentFile" },
-    dependencies = "nvim-lua/plenary.nvim",
-  },
-
-  {
-    "nvim-treesitter/nvim-treesitter",
-    opts = {
-      ensure_installed = {
-        "lua", "luadoc", "printf", "vim", "vimdoc",
-        "typescript", "tsx", "javascript",
-        "json", "html", "css", "scss",
-        "markdown", "markdown_inline", "yaml", "bash", "sql", "toml",
-      },
-    },
-  },
-}
+require("plugins.editor")
+require("plugins.git")
+require("plugins.claude")

@@ -19,7 +19,7 @@ Managed with Fisher. NVM integration for Node version switching, pnpm and bun on
 Alt+Space prefix, vim-style pane resizing, status bar on top with CPU/memory monitor. Plugins managed with tpm.
 
 **Editor — Neovim**
-NvChad as the base with custom plugin specs layered on top. LSP configured for Python and TypeScript via Mason.
+Minimal config from scratch on Neovim 0.12, built for reviewing agent changes. Built-in `vim.pack`, LSP completion, statusline and tabline; about a dozen plugins (diffview, gitsigns, octo, claudecode.nvim, fzf-lua, nvim-tree, treesitter, conform). LSP for TypeScript, Python, Lua and web via Mason. Follows the theme switcher live.
 
 **Compositor — Picom**
 Rounded corners, transparency, animations, and blur. Mostly for aesthetics.
@@ -31,7 +31,7 @@ Nord-themed, keyboard-driven. Replaces dmenu entirely.
 Positioned top-right, themed to match the active palette.
 
 **Theme switcher**
-One rofi menu (`mod+u`) re-themes the whole desktop — Qtile, Alacritty, Rofi, Dunst, fish, and tmux — by flipping a single symlink (`~/.config/themes/current`). Every app imports its colors from that path natively, so there's no config rewriting and nothing to drift. Ships with Nord, Gruvbox, and Material Deep Ocean; adding a theme is just a new folder with six small color files.
+One rofi menu (`mod+u`) re-themes the whole desktop — Qtile, Alacritty, Rofi, Dunst, fish, tmux, and Neovim — by flipping a single symlink (`~/.config/themes/current`). Every app imports its colors from that path natively, so there's no config rewriting and nothing to drift. Ships with Nord, Gruvbox, and Material Deep Ocean; adding a theme is just a new folder with seven small color files.
 
 ## Installation
 
