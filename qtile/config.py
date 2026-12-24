@@ -7,6 +7,7 @@
 
 # |--- IMPORTS ---|#
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -17,6 +18,18 @@ from libqtile.lazy import lazy
 from libqtile.utils import guess_terminal
 
 from backend import IS_WAYLAND
+
+# |--- TEMPORARY WORKAROUND - remove once qtile is fixed ---|#
+# qtile 0.37.1 calls UnmapWindowUnchecked, which python-xcffib 1.11.0 removed.
+# Without it every window hide fails on X11: group switching, focus and borders break.
+# Upstream bug: https://github.com/qtile/qtile/issues/6159
+# Added 2026-12-24. Delete this block when a qtile release contains the fix.
+if not IS_WAYLAND:
+    from xcffib.xproto import xprotoExtension
+
+    if not hasattr(xprotoExtension, "UnmapWindowUnchecked"):
+        xprotoExtension.UnmapWindowUnchecked = xprotoExtension.UnmapWindow
+
 from colors import *
 from keys import init_keys
 from layouts import init_layouts
@@ -45,7 +58,7 @@ keys = init_keys(mod, terminal, groups)
 layouts, floating_layout = init_layouts(color_dark, color_light)
 
 widget_defaults = dict(
-    font="Hack Nerd Font Mono",
+    font="monospace",
     fontsize=14,
     padding=5,
 )
@@ -134,6 +147,10 @@ autostart = [
     "dunst",       # Notifications
     "nm-applet",   # Network manager tray icon (shows via widget.StatusNotifier)
 ]
+
+# Compliance agent (tray icon) - only on machines that have it installed
+if shutil.which("drata-agent"):
+    autostart.append("drata-agent")
 
 if IS_WAYLAND:
     autostart += [

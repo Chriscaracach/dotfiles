@@ -1,9 +1,13 @@
+import os
 import re
 import subprocess
+import time
 
 from libqtile import widget, qtile
 from libqtile.lazy import lazy
 from keyboard_utils import get_layout, toggle_layout
+
+import sni_chromium_fix  # noqa: F401 — patches StatusNotifier for Chromium/Electron tray icons (Slack, Drata)
 
 # from fan_status import FanStatus
 from screen_recorder import get_recording_status_text, toggle_recording
@@ -25,12 +29,35 @@ from colors import (
 # Registry so keyboard_utils can push a layout change to every bar's indicator.
 keyboard_widgets = []
 
+# Claude Code attention widget — blinks a robot icon when a Claude Code
+# session is waiting for input. The Notification hook in ~/.claude/settings.json
+# drops a flag file per session; UserPromptSubmit/PostToolUse/SessionEnd hooks
+# clear it. Click the icon to dismiss manually. Without those hooks it stays hidden.
+_claude_flag_dir = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "claude-attention"
+
+
+def get_claude_attention_text():
+    try:
+        waiting = any(_claude_flag_dir.iterdir())
+    except OSError:
+        waiting = False
+    if not waiting:
+        return ""
+    # calm blink: alternate bright/dim once per second
+    color = color_light if int(time.time()) % 2 == 0 else color_middark
+    return f'<span foreground="{color}">\U000f06a9</span>'  # nf-md-robot
+
+
+def _dismiss_claude_attention(_):
+    for flag in _claude_flag_dir.glob("*"):
+        flag.unlink(missing_ok=True)
+
 
 def init_widgets_list():
     """Build and return a fresh set of bar widgets."""
     # Groupbox for workspace management
     group_box = widget.GroupBox(
-        font="Hack Nerd Font Mono",
+        font="monospace",
         fontsize=24,
         highlight_method="block",
         this_current_screen_border=color_middark,
@@ -38,6 +65,15 @@ def init_widgets_list():
         inactive=color_middark,
         active=color_light,
         disable_drag=True,
+    )
+
+    claude_attention_widget = widget.GenPollText(
+        update_interval=1,
+        func=get_claude_attention_text,
+        fontsize=26,
+        markup=True,
+        mouse_callbacks={"Button1": lazy.function(_dismiss_claude_attention)},
+        padding=5,
     )
 
     # Temperature widgets
@@ -64,7 +100,7 @@ def init_widgets_list():
     net_widget = widget.Net(
         foreground=color_light,
         format="{down:.0f}{down_suffix:<2} ↓↑ {up:.0f}{up_suffix:<2}",
-        width=110,
+        width=155,  # fits the widest text, "1023kB ↓↑ 1023kB" (144px at 14px) + padding
     )
 
     # RAM widgets
@@ -88,7 +124,7 @@ def init_widgets_list():
     cpu_widget = widget.CPU(
         foreground=color_light,
         format="{load_percent}%",
-        width=45,
+        width=65,  # fits "100.0%" (54px at 14px) + padding
     )
 
     # Volume widgets
@@ -220,6 +256,7 @@ def init_widgets_list():
 
     return [
         group_box,
+        claude_attention_widget,
         spacer,
         tray_widget,
         separator,

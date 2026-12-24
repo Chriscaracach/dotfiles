@@ -1,7 +1,7 @@
 configuration {
 	display-drun: "Open";
 	drun-display-format: "{icon} {name}";
-	font: "Hack Nerd Font Medium 12";
+	font: "monospace 12";
 	show-icons: true;
 }
 

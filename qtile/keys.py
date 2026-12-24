@@ -122,14 +122,26 @@ def init_keys(mod, terminal, groups):
         Key([mod, "control"], "q", lazy.shutdown(), desc="Shutdown Qtile"),
     ]
 
+    # Cheatsheets (toggle: press to show, press again to hide)
+    cheatsheet = os.path.expanduser("~/.config/qtile/scripts/cheatsheet.py")
+    for fkey, sheet in [("F1", "qtile"), ("F2", "tmux"), ("F3", "nvim"), ("F4", "rofi")]:
+        keys.append(
+            Key(
+                [mod],
+                fkey,
+                lazy.spawn(f"python {cheatsheet} {sheet}"),
+                desc=f"Toggle {sheet} cheatsheet",
+            )
+        )
+
     # Group shortcuts
-    keys.append(Key([mod], "c", lazy.group["1"].toscreen()))
-    keys.append(Key([mod], "z", lazy.group["2"].toscreen()))
-    keys.append(Key([mod], "a", lazy.group["4"].toscreen()))
-    keys.append(Key([mod], "d", lazy.group["6"].toscreen()))
-    keys.append(Key([mod], "x", lazy.group["7"].toscreen()))
-    keys.append(Key([mod], "s", lazy.group["8"].toscreen()))
-    keys.append(Key([mod], "m", lazy.group["9"].toscreen()))
+    keys.append(Key([mod], "c", lazy.group["1"].toscreen(), desc="Go to group 1"))
+    keys.append(Key([mod], "z", lazy.group["2"].toscreen(), desc="Go to group 2"))
+    keys.append(Key([mod], "a", lazy.group["4"].toscreen(), desc="Go to group 4"))
+    keys.append(Key([mod], "d", lazy.group["6"].toscreen(), desc="Go to group 6"))
+    keys.append(Key([mod], "x", lazy.group["7"].toscreen(), desc="Go to group 7"))
+    keys.append(Key([mod], "s", lazy.group["8"].toscreen(), desc="Go to group 8"))
+    keys.append(Key([mod], "m", lazy.group["9"].toscreen(), desc="Go to group 9"))
 
     # Wayland does not handle Ctrl+Alt+F<n> for you the way the kernel does on a
     # text console or X does in a session — the compositor holds the keyboard, so

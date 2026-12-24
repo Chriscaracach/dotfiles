@@ -53,7 +53,8 @@ sudo pacman -S \
 one with `mod+w` — a rofi grid with thumbnails. The choice is stored as the
 symlink `~/.config/qtile/current-wallpaper`, which `config.py` resolves at load,
 so it survives reloads and restarts. Same symlink idiom as the theme switcher.
-- X11 starts via `~/.xinitrc` (`startx`); Wayland via `startw` (see below)
+- X11 is the daily session: `startx` (via `~/.xinitrc`). Wayland (`startw`, see below)
+  works but is parked for now because of app incompatibilities
 
 ### Wayland
 
@@ -107,10 +108,8 @@ passes its cwd to every app it spawns.
 sudo pacman -S rofi
 ```
 
-### Fonts (required for Nerd Font glyphs in menus)
-```bash
-sudo pacman -S ttf-hack-nerd
-```
+### Fonts
+See [12. Fonts](#12-fonts). Rofi asks for `monospace`, which `fontconfig/fonts.conf` resolves.
 
 ### Notes
 - `mod+space` → app launcher (`~/.config/qtile/menus/appmenu.sh`)
@@ -138,7 +137,7 @@ No extra dependencies. Config lives in `~/.config/alacritty/`.
 sudo pacman -S dunst
 ```
 
-Font used: `Hack Nerd Font Mono` — covered by `ttf-hack-nerd` above.
+Font: `monospace`, resolved by `fontconfig/fonts.conf` (see [12. Fonts](#12-fonts)).
 
 ---
 
@@ -200,21 +199,22 @@ Start tmux and press `prefix + I` (Alt+Space, then Shift+i) to install plugins.
 
 ---
 
-## 9. Neovim (NvChad)
+## 9. Neovim
 
 ### Packages
 ```bash
-sudo pacman -S neovim git gcc make
+sudo pacman -S neovim git gcc make tree-sitter-cli fzf lazygit github-cli
 ```
 
-### NvChad (the distro used)
-```bash
-git clone https://github.com/NvChad/starter ~/.config/nvim
-nvim   # triggers lazy.nvim bootstrap on first launch
-```
+Requires Neovim 0.12+ (built-in `vim.pack`).
 
-> **Note:** The `~/.config/nvim` folder from dotfiles already has the full config.
-> Skip the clone above if restoring from dotfiles — just run `nvim` and let lazy sync.
+### Config
+`bin/install.sh` links `~/.config/nvim`. The first `nvim` launch installs plugins,
+treesitter parsers and Mason tools.
+
+- Plugins are pinned in `nvim-pack-lock.json`; update with `:lua vim.pack.update()`
+- Colors come from `~/.config/themes/current/nvim.lua`
+- GitHub PRs (octo) need `gh auth login`; Claude Code needs the `claude` CLI
 
 ---
 
@@ -241,16 +241,14 @@ Config uses:
 
 ---
 
-## 12. Fonts summary
+## 12. Fonts
 
-All at once:
+One font for everything, for every user on the machine, named once in `fontconfig/fonts.conf` (installed as `/etc/fonts/local.conf`). Details and how to change it: [`fontconfig/README.md`](fontconfig/README.md).
 
 ```bash
-sudo pacman -S \
-  ttf-hack-nerd \
-  noto-fonts \
-  noto-fonts-emoji \
-  noto-fonts-extra
+grep -v '^#' fontconfig/packages.txt | sudo pacman -S --needed -
+sudo fontconfig/install-system.sh   # once per machine
+fontconfig/adopt-system.sh          # once per user
 ```
 
 ---
@@ -334,14 +332,15 @@ git config --global user.email "..."
 chsh -s /usr/bin/fish                  # if not already
 ```
 
-Log out to a TTY and run `startw`. `~/.local/bin` is put on `PATH` by
+Log out to a TTY and run `startx` (X11, the default), or `startw` for Wayland.
+`~/.local/bin` is put on `PATH` by
 `fish/config.fish`; from another shell, use the full path or add it yourself.
 
 Caveats:
 
 - Only one session can hold the DRM master, so both users cannot be on the
   graphical session at once — switch VTs (Ctrl+Alt+F1..F7, bound in `keys.py`)
-  and start `startw` on a free one.
+  and start `startx` (or `startw`) on a free one.
 - `config.fish` runs `nvm use v22.22.2` on every interactive shell. Without the
   fisher plugins and that Node version installed (section 7), it prints a
   harmless error on each new shell.
@@ -373,8 +372,8 @@ sudo pacman -S \
   flameshot brightnessctl ffmpeg \
   pipewire-pulse gnome-disk-utility xorg-setxkbmap \
   fish tmux neovim git gcc make \
-  ttf-hack-nerd noto-fonts noto-fonts-emoji noto-fonts-extra \
   ly
+grep -v '^#' fontconfig/packages.txt | sudo pacman -S --needed -
 
 # Fisher
 curl -sL https://raw.githubusercontent.com/jorgebucaran/fisher/main/functions/fisher.fish | source && fisher install jorgebucaran/fisher
@@ -393,4 +392,28 @@ nvm install v22.22.2
 4. Clone tpm, then `prefix + I` inside tmux
 5. Pick a wallpaper with `mod+w`
 6. `sudo systemctl enable --now NetworkManager`
-7. `startw` (Wayland) or `startx` (X11)
+7. Fonts: `sudo fontconfig/install-system.sh` (once per machine), then `fontconfig/adopt-system.sh` (once per user)
+8. `startx` (X11, the default session). `startw` starts the Wayland session, which is
+   kept for a future move but not in daily use yet
+
+---
+
+## Temporary workarounds
+
+**`qtile/sni_chromium_fix.py`** — monkeypatch so Chromium/Electron tray icons
+(Slack, Drata Agent, …) show up in the `StatusNotifier` widget. Qtile drops
+these items because Chromium registers them at a non-standard D-Bus path
+(`/org/chromium/StatusNotifierItem/1`) and doesn't implement introspection,
+so qtile falls back to the wrong path and crashes fetching the icon.
+Related upstream issue: https://github.com/qtile/qtile/issues/3418
+
+Written against qtile 0.36.0. **Delete this file (and its import at the top
+of `qtile/widgets.py`) once a qtile release shows Electron tray icons without
+it** — after a qtile upgrade, comment out the import and check if Slack/Drata
+icons still appear.
+
+**xcffib shim at the top of `qtile/config.py`** — qtile 0.37.1 calls
+`UnmapWindowUnchecked`, which python-xcffib 1.11 removed, so every window hide
+fails on X11. The shim aliases it to `UnmapWindow`. X11 only.
+Upstream bug: https://github.com/qtile/qtile/issues/6159 — delete the block
+once a qtile release contains the fix.

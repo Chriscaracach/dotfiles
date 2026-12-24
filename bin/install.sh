@@ -151,5 +151,5 @@ if [ ! -L "$CONFIG/qtile/current-wallpaper" ]; then
 fi
 
 say ""
-say "Done. Start the Wayland session from a TTY with:  startw"
-say "(X11 fallback: startx)"
+say "Done. Start the X11 session from a TTY with:  startx"
+say "(Wayland, parked for now: startw)"
