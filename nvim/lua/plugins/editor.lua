@@ -50,15 +50,11 @@ require("nvim-tree").setup({
 
 require("nvim-autopairs").setup()
 
+-- Subtle: a short, quick trail on every move, no particles
 require("smear_cursor").setup({
-  cursor_color = "#00e5ff",
-  cursor_color_insert_mode = "#00ff66",
   stiffness = 0.8,
   trailing_stiffness = 0.6,
-  damping = 0.9,
-  max_length = 12,
-  legacy_computing_symbols_support = true,
-  particles_enabled = true,
-  never_draw_over_target = true,
-  smear_terminal_mode = true,
+  damping = 0.95,
+  distance_stop_animating = 0.5,
+  max_length = 10,
 })
